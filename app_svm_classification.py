@@ -7,10 +7,10 @@ import matplotlib.pyplot as plt
 import requests
 from datetime import datetime
 
-from sklearn.svm import SVR
+from sklearn.svm import SVC
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
+from sklearn.preprocessing import StandardScaler, LabelEncoder
+from sklearn.metrics import accuracy_score, confusion_matrix
 
 # ---------------- Logger ----------------
 def log(message):
@@ -29,17 +29,16 @@ CLEANED_DIR = os.path.join(BASE_DIR, "data", "cleaned")
 os.makedirs(RAW_DIR, exist_ok=True)
 os.makedirs(CLEANED_DIR, exist_ok=True)
 
-log("Regression Application started")
+log("SVM Classification Application Started")
 
 # ---------------- Page Config ----------------
-st.set_page_config("End-to-End SVM Regression", layout="wide")
-st.title("End-to-End SVM Regression Platform")
+st.set_page_config("End-to-End SVM Classification", layout="wide")
+st.title("End-to-End SVM Classification Platform")
 
 # ---------------- Sidebar ----------------
-st.sidebar.header("SVR Settings")
+st.sidebar.header("SVM Settings")
 kernel = st.sidebar.selectbox("Kernel", ["linear", "rbf", "poly", "sigmoid"])
 C = st.sidebar.slider("C", 0.01, 10.0, 1.0)
-epsilon = st.sidebar.slider("Epsilon", 0.01, 1.0, 0.1)
 gamma = st.sidebar.selectbox("Gamma", ["scale", "auto"])
 
 # ---------------- Step 1: Data Ingestion ----------------
@@ -49,10 +48,10 @@ option = st.radio("Choose Data Source", ["Download Dataset", "Upload CSV"])
 df = None
 
 if option == "Download Dataset":
-    if st.button("Download Sample Dataset"):
-        url = "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/tips.csv"
+    if st.button("Download Iris Dataset"):
+        url = "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/iris.csv"
         response = requests.get(url)
-        raw_path = os.path.join(RAW_DIR, "tips.csv")
+        raw_path = os.path.join(RAW_DIR, "iris.csv")
 
         with open(raw_path, "wb") as f:
             f.write(response.content)
@@ -126,11 +125,14 @@ else:
     st.warning("No cleaned datasets found")
     st.stop()
 
-# ---------------- Step 6: Train SVM Regression ----------------
-st.header("Step 6: Train SVM Regression")
+# ---------------- Step 6: Train SVM Classification ----------------
+st.header("Step 6: Train SVM Classification")
 
-target = st.selectbox("Select target column (Numeric)", df_model.columns)
+target = st.selectbox("Select target column", df_model.columns)
 y = df_model[target]
+
+if y.dtype == object:
+    y = LabelEncoder().fit_transform(y)
 
 X = df_model.drop(columns=[target])
 X = X.select_dtypes(include=np.number)
@@ -146,25 +148,18 @@ X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.25, random_state=42
 )
 
-model = SVR(kernel=kernel, C=C, epsilon=epsilon, gamma=gamma)
+model = SVC(kernel=kernel, C=C, gamma=gamma)
 model.fit(X_train, y_train)
 
 y_pred = model.predict(X_test)
 
-mse = mean_squared_error(y_test, y_pred)
-mae = mean_absolute_error(y_test, y_pred)
-r2 = r2_score(y_test, y_pred)
+acc = accuracy_score(y_test, y_pred)
+st.success(f"Accuracy: {acc:.2f}")
 
-st.success("Model Trained Successfully")
-st.write(f"MSE: {mse:.4f}")
-st.write(f"MAE: {mae:.4f}")
-st.write(f"R² Score: {r2:.4f}")
+log(f"SVM Classification trained | Accuracy = {acc:.2f}")
 
-log(f"SVR trained | R2 = {r2:.4f}")
-
+cm = confusion_matrix(y_test, y_pred)
 fig, ax = plt.subplots()
-ax.scatter(y_test, y_pred)
-ax.set_xlabel("Actual Values")
-ax.set_ylabel("Predicted Values")
-ax.set_title("Actual vs Predicted")
+sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", ax=ax)
+ax.set_title("Confusion Matrix")
 st.pyplot(fig)

@@ -29,14 +29,14 @@ CLEANED_DIR = os.path.join(BASE_DIR, "data", "cleaned")
 os.makedirs(RAW_DIR, exist_ok=True)
 os.makedirs(CLEANED_DIR, exist_ok=True)
 
-log("SVM Regression Application Started")
+log("Regression Application started")
 
 # ---------------- Page Config ----------------
 st.set_page_config("End-to-End SVM Regression", layout="wide")
 st.title("End-to-End SVM Regression Platform")
 
 # ---------------- Sidebar ----------------
-st.sidebar.header("SVR Hyperparameters")
+st.sidebar.header("SVR Settings")
 kernel = st.sidebar.selectbox("Kernel", ["linear", "rbf", "poly", "sigmoid"])
 C = st.sidebar.slider("C", 0.01, 10.0, 1.0)
 epsilon = st.sidebar.slider("Epsilon", 0.01, 1.0, 0.1)
@@ -49,7 +49,7 @@ option = st.radio("Choose Data Source", ["Download Dataset", "Upload CSV"])
 df = None
 
 if option == "Download Dataset":
-    if st.button("Download Sample Regression Dataset"):
+    if st.button("Download Sample Dataset"):
         url = "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/tips.csv"
         response = requests.get(url)
         raw_path = os.path.join(RAW_DIR, "tips.csv")
@@ -72,10 +72,10 @@ if option == "Upload CSV":
 
 # ---------------- Step 2: EDA ----------------
 if df is not None:
-    st.header("Step 2: Exploratory Data Analysis (EDA)")
+    st.header("Step 2: EDA")
     st.dataframe(df.head())
-    st.write("Dataset Shape:", df.shape)
-    st.write("Missing Values:", df.isnull().sum())
+    st.write("Shape:", df.shape)
+    st.write("Missing values:", df.isnull().sum())
 
     numeric_df = df.select_dtypes(include=np.number)
     if not numeric_df.empty:
@@ -86,7 +86,7 @@ if df is not None:
 # ---------------- Step 3: Data Cleaning ----------------
 if df is not None:
     st.header("Step 3: Data Cleaning")
-    strategy = st.selectbox("Missing Value Handling", ["Mean", "Median", "Drop Rows"])
+    strategy = st.selectbox("Missing value strategy", ["Mean", "Median", "Drop Rows"])
 
     df_clean = df.copy()
 
@@ -100,24 +100,24 @@ if df is not None:
                 df_clean[col].fillna(df_clean[col].median(), inplace=True)
 
     st.session_state.df_clean = df_clean
-    st.success("Data Cleaning Completed")
+    st.success("Data cleaning completed")
 
 # ---------------- Step 4: Save Cleaned Data ----------------
 if st.button("Save Cleaned Dataset"):
     if st.session_state.df_clean is None:
-        st.error("Please clean the data first")
+        st.error("Please clean data first")
     else:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         clean_path = os.path.join(CLEANED_DIR, f"cleaned_{timestamp}.csv")
         st.session_state.df_clean.to_csv(clean_path, index=False)
-        st.success("Cleaned dataset saved successfully")
+        st.success("Cleaned dataset saved")
         st.info(clean_path)
         log(f"Cleaned dataset saved at {clean_path}")
 
 # ---------------- Step 5: Load Cleaned Dataset ----------------
 st.header("Step 5: Load Cleaned Dataset")
-
 files = os.listdir(CLEANED_DIR)
+
 if files:
     selected = st.selectbox("Select Dataset", files)
     df_model = pd.read_csv(os.path.join(CLEANED_DIR, selected))
@@ -127,16 +127,16 @@ else:
     st.stop()
 
 # ---------------- Step 6: Train SVM Regression ----------------
-st.header("Step 6: Train SVM Regression Model")
+st.header("Step 6: Train SVM Regression")
 
-target = st.selectbox("Select Target Column (NUMERIC)", df_model.columns)
+target = st.selectbox("Select target column (Numeric)", df_model.columns)
 y = df_model[target]
 
 X = df_model.drop(columns=[target])
 X = X.select_dtypes(include=np.number)
 
 if X.empty:
-    st.error("No numeric features available for regression")
+    st.error("No numeric features available")
     st.stop()
 
 scaler = StandardScaler()
@@ -151,26 +151,20 @@ model.fit(X_train, y_train)
 
 y_pred = model.predict(X_test)
 
-# ---------------- Evaluation Metrics ----------------
-st.subheader("Model Evaluation")
-
 mse = mean_squared_error(y_test, y_pred)
 mae = mean_absolute_error(y_test, y_pred)
 r2 = r2_score(y_test, y_pred)
 
 st.success("Model Trained Successfully")
-st.write(f"Mean Squared Error (MSE): {mse:.4f}")
-st.write(f"Mean Absolute Error (MAE): {mae:.4f}")
+st.write(f"MSE: {mse:.4f}")
+st.write(f"MAE: {mae:.4f}")
 st.write(f"R² Score: {r2:.4f}")
 
-log(f"SVR trained | R2 Score = {r2:.4f}")
-
-# ---------------- Actual vs Predicted Plot ----------------
-st.subheader("Actual vs Predicted Values")
+log(f"SVR trained | R2 = {r2:.4f}")
 
 fig, ax = plt.subplots()
 ax.scatter(y_test, y_pred)
 ax.set_xlabel("Actual Values")
 ax.set_ylabel("Predicted Values")
-ax.set_title("Actual vs Predicted (SVR)")
+ax.set_title("Actual vs Predicted")
 st.pyplot(fig)
